@@ -18,6 +18,10 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q yfinance youtube-transcript-api
       - run: python cours.py
+      - run: python supa_sync.py
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       - if: github.event.schedule == '5 */3 * * *' || github.event_name == 'workflow_dispatch'
         run: python videos.py || true
       - run: |
