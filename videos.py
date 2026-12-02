@@ -26,6 +26,17 @@ for c in chans:
             item["transcript"] = " ".join(s.text for s in tr)[:60000]
         except Exception as e:
             item["error"] = str(e)[:120]
+        sk = os.environ.get("SUPADATA_KEY")
+        if not item.get("transcript") and sk and c.get("supadata") and pub[:10] >= (dt.date.today() - dt.timedelta(days=7)).isoformat() and item.get("supadataTries", 0) < 3:
+            item["supadataTries"] = item.get("supadataTries", 0) + 1
+            try:
+                r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true", headers={"x-api-key": sk})
+                d = json.loads(urllib.request.urlopen(r, timeout=90).read())
+                t = d.get("content")
+                if isinstance(t, list): t = " ".join(x.get("text", "") for x in t)
+                if t: item["transcript"] = t[:60000]; item["src"] = "supadata"; item.pop("error", None)
+            except Exception as e:
+                item["error"] = ("supadata " + str(e))[:160]
         vids[vid] = item
 cut = (dt.date.today() - dt.timedelta(days=21)).isoformat()
 vids = {k: v for k, v in vids.items() if v.get("date", "") >= cut}

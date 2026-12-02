@@ -25,6 +25,8 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       - if: github.event.schedule == '45 16 * * 1-5' || github.event_name == 'workflow_dispatch'
         run: python videos.py || true
+        env:
+          SUPADATA_KEY: ${{ secrets.SUPADATA_KEY }}
       - run: |
           git config user.name robot
           git config user.email robot@users.noreply.github.com
