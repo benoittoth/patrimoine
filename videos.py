@@ -27,7 +27,7 @@ for c in chans:
         except Exception as e:
             item["error"] = str(e)[:120]
         sk = os.environ.get("SUPADATA_KEY")
-        if not item.get("transcript") and sk and c.get("supadata") and pub[:10] >= (dt.date.today() - dt.timedelta(days=7)).isoformat() and item.get("supadataTries", 0) < 3:
+        if not item.get("transcript") and sk and c.get("supadata") and pub[:10] >= (dt.date.today() - dt.timedelta(days=7)).isoformat() and item.get("supadataTries", 0) < 2:
             item["supadataTries"] = item.get("supadataTries", 0) + 1
             try:
                 r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true", headers={"x-api-key": sk})
