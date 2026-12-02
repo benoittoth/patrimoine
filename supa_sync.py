@@ -1,15 +1,19 @@
 """Écrit les cours du robot dans Supabase (lines.data.price/priceDate et table quotes).
 Secrets : SUPABASE_URL, SUPABASE_SERVICE_KEY. Sans eux, ne fait rien."""
-import json, os, subprocess, sys, tempfile, urllib.request
+import json, os, subprocess, sys, tempfile, urllib.request, urllib.error
 URL, KEY = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
 if not URL or not KEY:
     print("supa_sync : secrets absents, rien à faire"); sys.exit(0)
-H = {"apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json"}
+H = {"apikey": KEY, "Content-Type": "application/json"}
+if not KEY.startswith("sb_"): H["Authorization"] = "Bearer " + KEY
 def req(method, path, body=None, extra=None):
     r = urllib.request.Request(URL + "/rest/v1/" + path, method=method, headers={**H, **(extra or {})},
                                data=json.dumps(body).encode() if body is not None else None)
-    with urllib.request.urlopen(r, timeout=30) as f:
-        t = f.read(); return json.loads(t) if t else None
+    try:
+        with urllib.request.urlopen(r, timeout=30) as f:
+            t = f.read(); return json.loads(t) if t else None
+    except urllib.error.HTTPError as e:
+        print(f"supa_sync : {method} {path.split('?')[0]} -> {e.code} {e.read()[:300]!r}"); raise
 rows = req("GET", "lines?select=id,member_id,data")
 watch = req("GET", "watch?select=id,data")
 byid = {r["id"]: r for r in rows}
