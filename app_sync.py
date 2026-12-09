@@ -33,6 +33,12 @@ for l in lines:
     weekly = conv(q.get("weekly", {}), fxw) if usd else q.get("weekly", {})
     price = round(q["price"] / fx["price"], 4) if usd else q["price"]
     date = max(closes) if closes else dt.date.today().isoformat()
+    pc = q.get("prevClose")
+    rc = q["closes"]; rd = max(rc) if rc else None
+    if closes and rd and pc and abs(pc / rc[rd] - 1) < 0.002 and abs(q["price"] / rc[rd] - 1) > 1e-6:
+        d = dt.date.fromisoformat(date) + dt.timedelta(days=1)
+        while d.weekday() >= 5 and not (l.get("yf") or "").endswith("-EUR"): d += dt.timedelta(days=1)
+        if d <= dt.date.today(): date = d.isoformat()
     closes[date] = price
     old = l.get("price") or price
     if not l.get("watch") and abs(price - old) / old < 0.25 and (price != l.get("price") or date != l.get("priceDate")):
