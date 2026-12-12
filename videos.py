@@ -32,6 +32,12 @@ for c in chans:
             try:
                 r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true&mode=auto", headers={"x-api-key": sk})
                 d = json.loads(urllib.request.urlopen(r, timeout=90).read())
+                jid = d.get("jobId")
+                for _ in range(24 if jid else 0):
+                    time.sleep(10)
+                    d = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.supadata.ai/v1/transcript/{jid}", headers={"x-api-key": sk}), timeout=60).read())
+                    if d.get("status") in ("completed", None) and d.get("content"): break
+                    if d.get("status") == "failed": break
                 t = d.get("content")
                 if isinstance(t, list): t = " ".join(x.get("text", "") for x in t)
                 if t: item["transcript"] = t[:60000]; item["src"] = "supadata"; item.pop("error", None)
