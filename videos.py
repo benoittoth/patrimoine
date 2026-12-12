@@ -30,7 +30,7 @@ for c in chans:
         if not item.get("transcript") and sk and c.get("supadata") and pub[:10] >= (dt.date.today() - dt.timedelta(days=7)).isoformat() and item.get("supadataTries", 0) < 2:
             item["supadataTries"] = item.get("supadataTries", 0) + 1
             try:
-                r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true", headers={"x-api-key": sk})
+                r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true&mode=auto", headers={"x-api-key": sk})
                 d = json.loads(urllib.request.urlopen(r, timeout=90).read())
                 t = d.get("content")
                 if isinstance(t, list): t = " ".join(x.get("text", "") for x in t)
