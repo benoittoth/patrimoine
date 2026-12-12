@@ -1,4 +1,4 @@
-import json, os, re, datetime as dt, urllib.request
+import json, time, os, re, datetime as dt, urllib.request
 os.makedirs("data", exist_ok=True)
 from youtube_transcript_api import YouTubeTranscriptApi
 chans = json.load(open("channels.json"))
