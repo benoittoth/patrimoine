@@ -1,7 +1,25 @@
 import json, time, os, re, datetime as dt, urllib.request
 os.makedirs("data", exist_ok=True)
 from youtube_transcript_api import YouTubeTranscriptApi
-chans = json.load(open("channels.json"))
+def load_chans():
+    """Chaînes : celles des Settings de l'app (copiées dans Supabase, meta/settings), sinon channels.json."""
+    url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if url and key:
+        try:
+            h = {"apikey": key}
+            if not key.startswith("sb_"): h["Authorization"] = "Bearer " + key
+            r = json.loads(urllib.request.urlopen(urllib.request.Request(url + "/rest/v1/meta?id=eq.settings&select=data", headers=h), timeout=20).read())
+            out = []
+            for c in (r[0]["data"].get("channels") or []) if r else []:
+                m = re.search(r"youtube\.com/@([\w.-]+)", c.get("url", ""))
+                if m and c.get("name"): out.append({"name": c["name"], "handle": m.group(1), "supadata": True})
+            if out:
+                print("chaînes depuis Supabase :", ", ".join(c["name"] for c in out)); return out
+        except Exception as e:
+            print("chaînes Supabase indisponibles :", e)
+    return json.load(open("channels.json"))
+chans = load_chans()
+recent = {}
 try: old = json.load(open("data/videos.json"))
 except Exception: old = {"videos": {}}
 vids = old.get("videos", {})
@@ -15,6 +33,8 @@ for c in chans:
         rss = urllib.request.urlopen(urllib.request.Request(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", headers=ua), timeout=20).read().decode("utf8", "ignore")
     except Exception as e:
         print(c["name"], "erreur", e); continue
+    lim30 = (dt.date.today() - dt.timedelta(days=30)).isoformat()
+    recent[c["name"]] = sum(1 for p in re.findall(r"<published>(.*?)</published>", rss) if p[:10] >= lim30)
     for ent in re.findall(r"<entry>(.*?)</entry>", rss, re.S)[:5]:
         g = lambda p: (re.search(p, ent, re.S) or [None, ""])[1]
         vid, title, pub, desc = g(r"<yt:videoId>([\w-]+)</yt:videoId>"), g(r"<title>(.*?)</title>"), g(r"<published>(.*?)</published>"), g(r"<media:description>(.*?)</media:description>")
@@ -48,3 +68,14 @@ cut = (dt.date.today() - dt.timedelta(days=21)).isoformat()
 vids = {k: v for k, v in vids.items() if v.get("date", "") >= cut}
 json.dump({"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "videos": vids}, open("data/videos.json", "w"), ensure_ascii=False)
 print(len(vids), "vidéos")
+sd = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "channels": [c["name"] for c in chans], "videos30d": recent,
+      "supadata30d": {n: sum(1 for v in vids.values() if v.get("channel") == n and v.get("src") == "supadata") for n in recent}}
+sk = os.environ.get("SUPADATA_KEY")
+if sk:
+    try:
+        me = json.loads(urllib.request.urlopen(urllib.request.Request("https://api.supadata.ai/v1/me", headers={"x-api-key": sk}), timeout=20).read())
+        sd.update({"plan": me.get("plan"), "maxCredits": me.get("maxCredits"), "usedCredits": me.get("usedCredits")})
+    except Exception as e:
+        sd["error"] = str(e)[:160]
+json.dump(sd, open("data/supadata.json", "w"), ensure_ascii=False)
+print("supadata :", sd.get("usedCredits"), "/", sd.get("maxCredits"))
