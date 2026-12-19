@@ -19,6 +19,15 @@ def load_chans():
             print("chaînes Supabase indisponibles :", e)
     return json.load(open("channels.json"))
 chans = load_chans()
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k): return None
+def is_short(vid):
+    """Règle : ne jamais analyser les Shorts. /shorts/ID répond 200 pour un Short et redirige sinon."""
+    try:
+        r = urllib.request.build_opener(_NoRedirect).open(urllib.request.Request(f"https://www.youtube.com/shorts/{vid}", method="HEAD", headers=ua), timeout=15)
+        return r.status == 200
+    except Exception:
+        return False
 recent = {}
 try: old = json.load(open("data/videos.json"))
 except Exception: old = {"videos": {}}
@@ -38,6 +47,8 @@ for c in chans:
     for ent in re.findall(r"<entry>(.*?)</entry>", rss, re.S)[:5]:
         g = lambda p: (re.search(p, ent, re.S) or [None, ""])[1]
         vid, title, pub, desc = g(r"<yt:videoId>([\w-]+)</yt:videoId>"), g(r"<title>(.*?)</title>"), g(r"<published>(.*?)</published>"), g(r"<media:description>(.*?)</media:description>")
+        if "/shorts/" in ent or is_short(vid):
+            vids.pop(vid, None); continue
         if vid in vids and vids[vid].get("transcript"): continue
         item = vids.get(vid, {"channel": c["name"], "title": title, "date": pub[:10], "url": f"https://www.youtube.com/watch?v={vid}"})
         item["description"] = desc[:4000]
