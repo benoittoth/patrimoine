@@ -19,6 +19,17 @@ def load_chans():
             print("chaînes Supabase indisponibles :", e)
     return json.load(open("channels.json"))
 chans = load_chans()
+def sd_left():
+    """Crédits Supadata restants (None si inconnu). Évite d'appeler l'API quand le quota est épuisé."""
+    k = os.environ.get("SUPADATA_KEY")
+    if not k: return None
+    try:
+        me = json.loads(urllib.request.urlopen(urllib.request.Request("https://api.supadata.ai/v1/me", headers={"x-api-key": k}), timeout=20).read())
+        return (me.get("maxCredits") or 0) - (me.get("usedCredits") or 0)
+    except Exception:
+        return None
+SD_LEFT = sd_left()
+SD_MAX_RUN = 6
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k): return None
 def is_short(vid):
@@ -58,10 +69,12 @@ for c in chans:
         except Exception as e:
             item["error"] = str(e)[:120]
         sk = os.environ.get("SUPADATA_KEY")
-        if not item.get("transcript") and sk and c.get("supadata") and pub[:10] >= (dt.date.today() - dt.timedelta(days=7)).isoformat() and item.get("supadataTries", 0) < 2:
+        if not item.get("transcript") and sk and c.get("supadata") and (SD_LEFT is None or SD_LEFT > 0) and SD_MAX_RUN > 0 and pub[:10] >= (dt.date.today() - dt.timedelta(days=7)).isoformat() and item.get("supadataTries", 0) < 2:
             item["supadataTries"] = item.get("supadataTries", 0) + 1
+            SD_MAX_RUN -= 1
+            if SD_LEFT is not None: SD_LEFT -= 1
             try:
-                r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true&mode=auto", headers={"x-api-key": sk})
+                r = urllib.request.Request(f"https://api.supadata.ai/v1/transcript?url=https://youtu.be/{vid}&lang=fr&text=true&mode=native", headers={"x-api-key": sk})
                 d = json.loads(urllib.request.urlopen(r, timeout=90).read())
                 jid = d.get("jobId")
                 for _ in range(24 if jid else 0):
